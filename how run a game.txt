@@ -1,0 +1,14 @@
+
+How to Run & Play
+
+
+Option 1: Play Online (GitHub Pages)
+
+1. Go to this repository's Settings -> Pages.
+2. Under Branch, select main and / (root), then click Save.
+3. Open the generated github.io link in any modern browser (Chrome, Edge, Firefox) and press F11 for fullscreen.
+
+Option 2: Run Locally on PC
+
+1. Download index.html (or clone the repository).
+2. Double-click index.html to launch the game in your default browser — no installations or dependencies required.
