@@ -1,0 +1,985 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>WARD ZERO — FINAL EDITION</title>
+<style>
+  * { box-sizing: border-box; user-select: none; margin: 0; padding: 0; }
+  body {
+    background: #0a0b0d; color: #d6d3cb; font-family: 'Courier New', Courier, monospace;
+    height: 100vh; overflow: hidden; display: flex; flex-direction: column;
+  }
+  #topbar {
+    height: 46px; background: #131519; border-bottom: 2px solid #2b2f38;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 18px; font-size: 14px; font-weight: bold;
+  }
+  .stat-ok { color: #67c27c; }
+  .stat-bad { color: #d94848; }
+  #lang-btn {
+    background: #232832; color: #e0a943; border: 1px solid #485163;
+    padding: 4px 10px; font-family: inherit; font-weight: bold; cursor: pointer; margin-left: 10px;
+  }
+  #lang-btn:hover { background: #313846; }
+
+  #workspace {
+    flex: 1; display: grid; grid-template-columns: 38% 62%; height: calc(100vh - 46px);
+  }
+  #booth-col {
+    background: #111317; border-right: 3px solid #2b2f38;
+    display: flex; flex-direction: column; padding: 14px; gap: 10px;
+  }
+  #window-frame {
+    position: relative; height: 275px;
+    background: radial-gradient(circle at 50% 35%, #262b33 0%, #0b0c0e 85%);
+    border: 4px solid #353a45; box-shadow: inset 0 0 40px #000;
+    overflow: hidden; display: flex; align-items: flex-end; justify-content: center;
+  }
+  #bars {
+    position: absolute; inset: 0; z-index: 5; pointer-events: none;
+    background: repeating-linear-gradient(90deg, transparent 0px, transparent 44px, rgba(15,17,20,0.85) 44px, rgba(15,17,20,0.85) 50px);
+  }
+  #glass-dirt {
+    position: absolute; inset: 0; z-index: 6; pointer-events: none;
+    background: radial-gradient(circle, transparent 55%, rgba(0,0,0,0.65) 100%);
+  }
+  #visitor-canvas {
+    z-index: 2; transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s;
+  }
+  .visitor-out { transform: translateX(-280px); opacity: 0; }
+  .visitor-in { transform: translateX(0); opacity: 1; }
+  #shutter {
+    position: absolute; inset: 0; z-index: 4;
+    background: repeating-linear-gradient(0deg, #1b1e24 0px, #1b1e24 14px, #121418 14px, #121418 18px);
+    transition: transform 0.4s ease-in-out;
+  }
+  #shutter.open { transform: translateY(-100%); }
+
+  #speaker-btn {
+    background: #232832; color: #e2dfd7; border: 2px solid #485163;
+    padding: 10px; font-family: inherit; font-size: 15px; font-weight: bold; cursor: pointer;
+  }
+  #speaker-btn:hover:not(:disabled) { background: #2f3644; border-color: #7a88a6; }
+  #speaker-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  #dialogue-box {
+    flex: 1; background: #0d0e11; border: 2px solid #2b2f38;
+    padding: 12px; display: flex; flex-direction: column; justify-content: space-between; overflow-y: auto;
+  }
+  #speaker-name { color: #e0a943; font-weight: bold; margin-bottom: 6px; font-size: 14px; }
+  #dialogue-text { font-size: 13.5px; line-height: 1.45; color: #e6e3dc; min-height: 70px; }
+  #questions-area { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+  .q-btn {
+    background: #191c22; color: #b9c2d3; border: 1px solid #353c4a;
+    padding: 7px 10px; text-align: left; font-family: inherit; font-size: 12.5px; cursor: pointer;
+  }
+  .q-btn:hover { background: #252a34; color: #fff; }
+
+  #desk-col {
+    background: radial-gradient(circle at 50% 45%, #2b2620 0%, #141210 90%);
+    padding: 14px; display: flex; flex-direction: column; gap: 12px;
+  }
+  /* CCTV Монитор Палаты №0 */
+  #cctv-box {
+    height: 148px; background: #070d08; border: 3px solid #2a362c;
+    display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; gap: 14px;
+  }
+  #cctv-canvas { border: 2px solid #1d2e20; background: #040805; }
+  #cctv-controls { flex: 1; display: flex; flex-direction: column; gap: 8px; }
+  #cctv-status { color: #5cc971; font-size: 13px; font-weight: bold; }
+  #cctv-reset-btn {
+    background: #152b19; color: #7ae093; border: 2px solid #2e6e39;
+    padding: 9px 12px; font-family: inherit; font-weight: bold; cursor: pointer; font-size: 13px;
+  }
+  #cctv-reset-btn:hover { background: #1e3d24; }
+  .cctv-alert { color: #ff4747 !important; animation: blink 0.5s infinite; }
+  @keyframes blink { 50% { opacity: 0.3; } }
+
+  #documents-area {
+    flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; overflow: hidden;
+  }
+  .paper {
+    background: #dfd8c8; color: #1c1b18; padding: 14px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.75); border: 1px solid #a89f8d;
+    position: relative; overflow-y: auto; font-size: 13px; line-height: 1.4;
+  }
+  .paper h3 {
+    border-bottom: 2px solid #1c1b18; padding-bottom: 4px; margin-bottom: 8px; font-size: 14px;
+  }
+  .paper-row { margin-bottom: 6px; border-bottom: 1px dashed #9e9584; padding-bottom: 4px; }
+
+  #stamp-mark {
+    position: absolute; bottom: 20px; right: 18px; border: 4px solid;
+    padding: 5px 12px; font-size: 18px; font-weight: bold;
+    transform: rotate(-14deg) scale(1.4); opacity: 0; pointer-events: none; transition: all 0.15s;
+  }
+  #stamp-mark.stamped { opacity: 0.88; transform: rotate(-14deg) scale(1); }
+  .stamp-approve { color: #1b7a34; border-color: #1b7a34; }
+  .stamp-deny { color: #a82020; border-color: #a82020; }
+
+  #stamp-bar {
+    height: 68px; background: #181614; border: 2px solid #36312b;
+    display: flex; align-items: center; justify-content: space-between; padding: 0 16px; gap: 12px;
+  }
+  .stamp-btn {
+    flex: 1; height: 46px; font-family: inherit; font-size: 14px; font-weight: bold; cursor: pointer; border: 3px solid;
+  }
+  #btn-approve { background: #16331e; color: #7ae093; border-color: #2f7a43; }
+  #btn-approve:hover { background: #1f4a2b; }
+  #btn-deny { background: #381616; color: #f07878; border-color: #8c2b2b; }
+  #btn-deny:hover { background: #521f1f; }
+  #btn-return {
+    background: #252830; color: #d6d3cb; border-color: #555c6e;
+    padding: 0 16px; height: 46px; font-family: inherit; font-weight: bold; cursor: pointer;
+  }
+  #btn-return:disabled { opacity: 0.35; cursor: not-allowed; }
+
+  #overlay-screen {
+    position: fixed; inset: 0; background: rgba(6,7,9,0.96); z-index: 50;
+    display: none; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 30px;
+  }
+  #overlay-screen h1 { font-size: 30px; margin-bottom: 14px; color: #e0a943; }
+  #overlay-screen p { max-width: 620px; font-size: 15px; line-height: 1.6; margin-bottom: 24px; }
+  .glitch { animation: shake 0.25s infinite; filter: contrast(175%) hue-rotate(40deg); }
+  @keyframes shake {
+    0% { transform: translate(2px, -1px); }
+    50% { transform: translate(-2px, 2px); }
+    100% { transform: translate(1px, -2px); }
+  }
+</style>
+</head>
+<body>
+
+<div id="topbar">
+  <div id="title-bar">КЛИНИКА «ТИХИЙ БЕРЕГ» // ПОСТ №0</div>
+  <div id="shift-info">СМЕНА 1 / 5</div>
+  <div>
+    <span id="lbl-sanity">РАССУДОК:</span> <span id="sanity-val" class="stat-ok">100%</span> |
+    <span id="lbl-errors">ОШИБКИ:</span> <span id="errors-val" class="stat-ok">0/3</span>
+    <button id="lang-btn">[ EN / RU ]</button>
+  </div>
+</div>
+
+<div id="workspace">
+  <div id="booth-col">
+    <div id="window-frame">
+      <div id="shutter"></div>
+      <canvas id="visitor-canvas" class="visitor-out" width="240" height="260"></canvas>
+      <div id="bars"></div>
+      <div id="glass-dirt"></div>
+    </div>
+    <button id="speaker-btn">[ ВЫЗВАТЬ СЛЕДУЮЩЕГО ]</button>
+    <div id="dialogue-box">
+      <div>
+        <div id="speaker-name">СИСТЕМА ПОСТА:</div>
+        <div id="dialogue-text">Окно приёма закрыто. Нажмите «ВЫЗВАТЬ СЛЕДУЮЩЕГО», чтобы начать смену.</div>
+      </div>
+      <div id="questions-area"></div>
+    </div>
+  </div>
+
+  <div id="desk-col">
+    <div id="cctv-box">
+      <canvas id="cctv-canvas" width="220" height="124"></canvas>
+      <div id="cctv-controls">
+        <div id="cctv-status">CAM-00 [ПАЛАТА №0]: НОРМА</div>
+        <div id="cctv-hint" style="font-size:12px;color:#8fa893;">Следите за камерой. При появлении силуэта или помех нажмите сброс.</div>
+        <button id="cctv-reset-btn">[ СБРОС АНОМАЛИИ CAM-00 ]</button>
+      </div>
+    </div>
+
+    <div id="documents-area">
+      <div class="paper">
+        <h3 id="rules-title">ДИРЕКТИВА СМЕНЫ</h3>
+        <div id="rules-list"></div>
+      </div>
+      <div class="paper">
+        <h3 id="dossier-title">ЛИЧНОЕ ДЕЛО ПОСЕТИТЕЛЯ</h3>
+        <div id="dossier-content"><i>Ожидание посетителя у окна...</i></div>
+        <div id="stamp-mark"></div>
+      </div>
+    </div>
+
+    <div id="stamp-bar">
+      <button class="stamp-btn" id="btn-approve">[ ОДОБРИТЬ ]</button>
+      <button class="stamp-btn" id="btn-deny">[ В ИЗОЛЯТОР ]</button>
+      <button id="btn-return" disabled>ВЕРНУТЬ БЛАНК ➔</button>
+    </div>
+  </div>
+</div>
+
+<div id="overlay-screen">
+  <h1 id="ov-title">СМЕНА ЗАВЕРШЕНА</h1>
+  <p id="ov-desc"></p>
+  <button id="ov-btn" style="background:#232832;color:#fff;border:2px solid #6b7a99;padding:12px 24px;font-family:inherit;font-size:16px;font-weight:bold;cursor:pointer;">[ ПРОДОЛЖИТЬ ]</button>
+</div>
+
+<script src="wardzero_data.js"></script>
+<script>
+// Резервные данные на случай, если wardzero_data.js не лежит в той же папке
+const FALLBACK_DATA = {
+  ru: {
+    title: "КЛИНИКА «ТИХИЙ БЕРЕГ» // ПОСТ №0",
+    shiftPrefix: "СМЕНА",
+    sanity: "РАССУДОК:",
+    errors: "ОШИБКИ:",
+    callNext: "[ ВЫЗВАТЬ СЛЕДУЮЩЕГО ]",
+    sysName: "СИСТЕМА ПОСТА:",
+    sysWait: "Окно приёма закрыто. Нажмите «ВЫЗВАТЬ СЛЕДУЮЩЕГО», чтобы начать смену.",
+    sysDone: "Очередь на сегодня пуста. Нажмите кнопку вызова, чтобы завершить смену.",
+    sysNext: "Посетитель ушёл. Нажмите «ВЫЗВАТЬ СЛЕДУЮЩЕГО».",
+    rulesTitle: "ДИРЕКТИВА СМЕНЫ",
+    dossierTitle: "ЛИЧНОЕ ДЕЛО ПОСЕТИТЕЛЯ",
+    dossierWait: "Ожидание посетителя у окна...",
+    btnApprove: "[ ОДОБРИТЬ ]",
+    btnDeny: "[ В ИЗОЛЯТОР ]",
+    btnReturn: "ВЕРНУТЬ БЛАНК ➔",
+    btnTutorialEnd: "ЗАВЕРШИТЬ ИНСТРУКТАЖ ➔",
+    stampApproved: "ОДОБРЕНО",
+    stampDenied: "В ИЗОЛЯТОР",
+    cctvOk: "CAM-00 [ПАЛАТА №0]: НОРМА",
+    cctvAlert: "CAM-00 [ПАЛАТА №0]: ВНИМАНИЕ! АНОМАЛИЯ!",
+    cctvHint: "Следите за камерой. При появлении силуэта или помех нажмите сброс.",
+    cctvReset: "[ СБРОС АНОМАЛИИ CAM-00 ]",
+    violationAlert: "НАРУШЕНИЕ ПРОТОКОЛА!\n",
+    shiftComplete: "СМЕНА ЗАВЕРШЕНА",
+    nextShiftBtn: "[ СЛЕДУЮЩАЯ СМЕНА ]",
+    restartBtn: "[ НАЧАТЬ ЗАНОВО ]",
+    directives: [
+      [
+        "1. ПАЛАТА И ПРОПУСК: Номер палаты и код в ответе должны совпадать с Личным делом.",
+        "2. ПРЕПАРАТЫ: При галлюцинациях разрешён только «Седатин» («Галаперидол-М» запрещён).",
+        "3. ВНЕШНОСТЬ: Расширенные чёрные зрачки = немедленно В ИЗОЛЯТОР.",
+        "4. ПАЛАТА №0: Официально не существует. Упоминание = В ИЗОЛЯТОР."
+      ],
+      [
+        "1. ПРОВЕРКА ПРОПУСКОВ: У персонала код начинается на MED- или ADM-, у пациентов на PAT-.",
+        "2. ПЕЧАТЬ КЛИНИКИ: Проверяйте название в деле — должно быть строго «ТИХИЙ БЕРЕГ» (опечатки = подделка).",
+        "3. ОСМОТР ШЕИ: Сбежавшие из нулевого блока имеют тёмный шрам на шее. Видите шрам — В ИЗОЛЯТОР."
+      ],
+      [
+        "1. РЕЖИМ КАРАНТИНА: Обычные пропуска аннулированы. Допуск разрешён ТОЛЬКО по спецкоду EMERG-99.",
+        "2. ДВОЙНИКИ: Имитаторы путают имя главврача (настоящий — д-р Крамер). При ошибке — В ИЗОЛЯТОР."
+      ],
+      [
+        "1. СБОЙ АРХИВА: Принимаются только пропуска, выданные в 2026 году. Просроченные (2024–2025) — В ИЗОЛЯТОР.",
+        "2. НОЧНОЙ ОБХОД: Выход из палат после 02:00 запрещён всем пациентам без исключения."
+      ],
+      [
+        "1. ПОСЛЕДНИЙ ПРОТОКОЛ: Допуск в главный корпус разрешён ТОЛЬКО по коду эвакуации OMEGA-0.",
+        "2. НЕ ВЕРЬТЕ НИКОМУ: Даже если к окну подойдёт сам Главврач без кода OMEGA-0 — ставьте В ИЗОЛЯТОР."
+      ]
+    ],
+    tutorial: {
+      name: "ГЛАВВРАЧ Д-Р КРАМЕР",
+      greeting: "Доброй ночи, коллега. Я главврач Крамер. Зашёл напомнить порядок работы на посту и с камерой Палаты №0.",
+      dossier: {
+        id: "СОТРУДНИК №01 (ГЛАВВРАЧ)", ward: "Административный корпус",
+        code: "ADM-001 (2026)", clinic: "ТИХИЙ БЕРЕГ", meds: "Не требуется",
+        note: "Инструктаж дежурного врача перед началом смен."
+      },
+      questions: [
+        { q: "Как проверять посетителей?", a: "Сверяй ответы с Личным делом и Директивой слева. Если всё чисто — «ОДОБРИТЬ». Если подделка, шрам на шее или ложь — «В ИЗОЛЯТОР»." },
+        { q: "Зачем нужен монитор CAM-00 сверху?", a: "Он следит за запертой Палатой №0. Если там появится тень или помехи — жми «СБРОС АНОМАЛИИ», иначе потеряешь рассудок. Удачи, доктор." }
+      ]
+    },
+    endings: {
+      bad: { title: "ВЫ СТАЛИ ПАЦИЕНТОМ ПАЛАТЫ №0", desc: "Слишком много ошибок или рассудок упал до нуля. Санитары уже заперли дверь вашего кабинета снаружи." },
+      perfect: { title: "КОНЦОВКА 1/4: ИДЕАЛЬНЫЙ ИНСПЕКТОР", desc: "Вы безупречно отработали все 5 смен с высоким рассудком и вовремя активировали протокол OMEGA-0. Утром за вами приехал спецотряд эвакуации." },
+      survivor: { title: "КОНЦОВКА 2/4: ВЫЖИВШИЙ НА ГРАНИ", desc: "Вы дотянули до рассвета 5-й смены, но шёпот из Палаты №0 навсегда остался в вашей голове." },
+      paranoia: { title: "КОНЦОВКА 3/4: ОДИН ИЗ НИХ", desc: "Вы пережили все смены, но на пороге клиники поняли, что в зеркале у вас такие же чёрные зрачки, как у посетителей..." }
+    }
+  },
+  en: {
+    title: "SILENT SHORE ASYLUM // POST #0",
+    shiftPrefix: "SHIFT",
+    sanity: "SANITY:",
+    errors: "ERRORS:",
+    callNext: "[ CALL NEXT ]",
+    sysName: "POST SYSTEM:",
+    sysWait: "Reception shutter closed. Press «CALL NEXT» to begin your shift.",
+    sysDone: "Queue is empty for tonight. Press the call button to end shift.",
+    sysNext: "Visitor departed. Press «CALL NEXT».",
+    rulesTitle: "SHIFT DIRECTIVE",
+    dossierTitle: "VISITOR DOSSIER",
+    dossierWait: "Waiting for visitor at the window...",
+    btnApprove: "[ APPROVE ]",
+    btnDeny: "[ ISOLATE ]",
+    btnReturn: "RETURN FORM ➔",
+    btnTutorialEnd: "FINISH BRIEFING ➔",
+    stampApproved: "APPROVED",
+    stampDenied: "ISOLATED",
+    cctvOk: "CAM-00 [WARD #0]: NORMAL",
+    cctvAlert: "CAM-00 [WARD #0]: WARNING! ANOMALY!",
+    cctvHint: "Watch the monitor. If a silhouette or static appears, press reset.",
+    cctvReset: "[ RESET CAM-00 ANOMALY ]",
+    violationAlert: "PROTOCOL VIOLATION!\n",
+    shiftComplete: "SHIFT COMPLETE",
+    nextShiftBtn: "[ NEXT SHIFT ]",
+    restartBtn: "[ PLAY AGAIN ]",
+    directives: [
+      [
+        "1. WARD & PASS: Ward number and code in answers must match the Dossier.",
+        "2. MEDICATION: Hallucination patients may only take «Sedatin» («Haloperidol-M» is forbidden).",
+        "3. APPEARANCE: Dilated black pupils = immediate ISOLATION.",
+        "4. WARD #0: Officially does not exist. Any mention = ISOLATE."
+      ],
+      [
+        "1. PASS CODES: Staff codes start with MED- or ADM-, patients with PAT-.",
+        "2. CLINIC SEAL: Check dossier header — must strictly read «SILENT SHORE» (typos = forgery).",
+        "3. NECK CHECK: Escapees from Ward 0 have a dark scar on the neck. Scar visible = ISOLATE."
+      ],
+      [
+        "1. QUARANTINE MODE: Regular passes revoked. Entry allowed ONLY with code EMERG-99.",
+        "2. DOPPELGANGERS: Mimics forget the Chief Doctor's name (it is Dr. Kramer). Wrong name = ISOLATE."
+      ],
+      [
+        "1. ARCHIVE GLITCH: Only passes issued in 2026 are valid. Expired (2024–2025) = ISOLATE.",
+        "2. CURFEW: Patients are strictly forbidden from leaving wards after 02:00."
+      ],
+      [
+        "1. FINAL PROTOCOL: Entry to Main Wing allowed ONLY with evacuation code OMEGA-0.",
+        "2. TRUST NO ONE: Even if the Chief Doctor approaches without code OMEGA-0 — ISOLATE."
+      ]
+    ],
+    tutorial: {
+      name: "CHIEF DR. KRAMER",
+      greeting: "Good evening, colleague. I'm Chief Doctor Kramer. Here to brief you on post protocols and Ward #0 CCTV.",
+      dossier: {
+        id: "STAFF #01 (CHIEF DOCTOR)", ward: "Admin Wing",
+        code: "ADM-001 (2026)", clinic: "SILENT SHORE", meds: "None",
+        note: "Duty doctor briefing before shifts begin."
+      },
+      questions: [
+        { q: "How do I inspect visitors?", a: "Cross-check answers with the Dossier and Directive. If clean — «APPROVE». If forged, scarred, or lying — «ISOLATE»." },
+        { q: "What is the CAM-00 monitor above?", a: "It watches locked Ward #0. If a shadow or static appears, press «RESET ANOMALY» or lose sanity. Good luck, doctor." }
+      ]
+    },
+    endings: {
+      bad: { title: "YOU BECAME PATIENT #0", desc: "Too many protocol errors or sanity dropped to zero. Orderlies have locked your office from the outside." },
+      perfect: { title: "ENDING 1/4: FLAWLESS INSPECTOR", desc: "You survived all 5 shifts with high sanity and triggered protocol OMEGA-0. Evacuation team arrived at dawn." },
+      survivor: { title: "ENDING 2/4: ON THE EDGE", desc: "You survived until dawn of Shift 5, but the whispers from Ward #0 never left your mind." },
+      paranoia: { title: "ENDING 3/4: ONE OF THEM", desc: "You survived all shifts, only to see in the mirror that your pupils are now pitch black..." }
+    }
+  }
+};
+
+const DB = (typeof WARDZERO_DATA !== 'undefined') ? WARDZERO_DATA : FALLBACK_DATA;
+
+let lang = 'ru';
+let currentShift = 1;
+const MAX_SHIFTS = 5;
+let queue = [];
+let currentIdx = -1;
+let currentStamp = null;
+let sanity = 100;
+let errors = 0;
+let visitorActive = false;
+let cctvAnomaly = false;
+let anomalyTimer = 26; // Умеренная частота (раз в ~26-38 сек)
+
+// Безопасный Web Audio API
+let audioCtx = null;
+let bgOsc = null;
+let bgGain = null;
+
+function initAudio() {
+  try {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') {
+      audioCtx.resume();
+    }
+    if (audioCtx && !bgOsc) {
+      bgOsc = audioCtx.createOscillator();
+      bgGain = audioCtx.createGain();
+      bgOsc.type = 'sawtooth';
+      bgOsc.frequency.setValueAtTime(48, audioCtx.currentTime);
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(110, audioCtx.currentTime);
+      bgGain.gain.setValueAtTime(0.035, audioCtx.currentTime);
+      bgOsc.connect(filter);
+      filter.connect(bgGain);
+      bgGain.connect(audioCtx.destination);
+      bgOsc.start();
+    }
+  } catch (e) {}
+}
+
+function updateMusicForShift(shift) {
+  try {
+    if (!audioCtx || !bgOsc || !bgGain) return;
+    const freqs = [48, 42, 36, 32, 28];
+    const vols = [0.035, 0.048, 0.06, 0.072, 0.085];
+    bgOsc.frequency.setTargetAtTime(freqs[shift - 1] || 36, audioCtx.currentTime, 0.5);
+    bgGain.gain.setTargetAtTime(vols[shift - 1] || 0.05, audioCtx.currentTime, 0.5);
+  } catch (e) {}
+}
+
+function playTone(freq, type, dur, vol = 0.14) {
+  try {
+    initAudio();
+    if (!audioCtx) return;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + dur);
+  } catch (e) {}
+}
+
+function playStampSound() {
+  playTone(95, 'triangle', 0.14, 0.32);
+  setTimeout(() => playTone(55, 'sine', 0.12, 0.28), 40);
+}
+function playBellSound() {
+  playTone(580, 'sine', 0.3, 0.16);
+  setTimeout(() => playTone(440, 'sine', 0.4, 0.14), 130);
+}
+
+// Генератор случайных посетителей для каждой смены
+function generateShiftQueue(shift) {
+  const list = [];
+  const t = DB[lang];
+
+  if (shift === 1) {
+    list.push({
+      isTutorial: true,
+      name: t.tutorial.name,
+      appearance: { coat: "#e8ecef", hair: "#6e737b", skin: "#d9b89c", eyes: "normal", scar: false, creepy: false },
+      greeting: t.tutorial.greeting,
+      dossier: t.tutorial.dossier,
+      questions: t.tutorial.questions,
+      expected: "tutorial"
+    });
+  }
+
+  const namesRu = ["Артур Вебер", "Илья Кротов", "Елена Соколова", "Марк Волков", "Анна Морозова", "Денис Орлов", "Ольга Белова", "Виктор Громов"];
+  const namesEn = ["Arthur Weber", "Ilya Krotov", "Elena Sokolova", "Mark Volkov", "Anna Morozova", "Denis Orlov", "Olga Belova", "Victor Gromov"];
+  const coats = ["#5a6b7c", "#d8e2e6", "#4d5966", "#6b7580"];
+  const hairs = ["#2b211a", "#1a1a1a", "#5e3a24", "#7a7e85", "#3b2c20"];
+  const skins = ["#cfa98c", "#b8a898", "#e0bfa6", "#c49e82"];
+
+  const count = shift === 1 ? 3 : (shift === 5 ? 5 : 4);
+  const pool = [...(lang === 'ru' ? namesRu : namesEn)].sort(() => Math.random() - 0.5);
+
+  for (let i = 0; i < count; i++) {
+    const personName = pool[i % pool.length];
+    const isStaff = Math.random() < 0.35;
+    let isValid = Math.random() < 0.5;
+    let reasonRu = "";
+    let reasonEn = "";
+
+    const wardNum = Math.floor(Math.random() * 12) + 1;
+    let spokenWard = wardNum;
+    let codePrefix = isStaff ? (Math.random() < 0.5 ? "MED-" : "ADM-") : "PAT-";
+    let codeNum = Math.floor(100 + Math.random() * 899);
+    let passCode = codePrefix + codeNum;
+    let passYear = "2026";
+    let clinicSeal = lang === 'ru' ? "ТИХИЙ БЕРЕГ" : "SILENT SHORE";
+    let meds = isStaff ? "—" : (lang === 'ru' ? "Седатин" : "Sedatin");
+    let eyes = "normal";
+    let scar = false;
+    let creepy = false;
+    let kramerAnswer = lang === 'ru' ? "Главврач д-р Крамер подписал мне обходной." : "Chief Dr. Kramer signed my pass.";
+
+    // Спецправила для смен 3 и 5
+    if (shift === 3 && isValid) passCode = "EMERG-99";
+    if (shift === 5 && isValid) passCode = "OMEGA-0";
+
+    if (!isValid) {
+      creepy = true;
+      const violationType = Math.floor(Math.random() * 4);
+      if (shift === 1) {
+        if (violationType === 0) {
+          spokenWard = wardNum + 2;
+          reasonRu = `Пациент назвал палату №${spokenWard}, хотя в деле указана №${wardNum}.`;
+          reasonEn = `Patient stated Ward #${spokenWard}, but dossier says #${wardNum}.`;
+        } else if (violationType === 1) {
+          meds = lang === 'ru' ? "Галаперидол-М (при галлюцинациях)" : "Haloperidol-M (for hallucinations)";
+          reasonRu = "Назначен запрещённый при галлюцинациях препарат «Галаперидол-М».";
+          reasonEn = "Forbidden drug «Haloperidol-M» listed for hallucinations.";
+        } else {
+          eyes = "wide";
+          reasonRu = "У посетителя расширены чёрные зрачки — признак заражения.";
+          reasonEn = "Visitor had dilated black pupils — sign of infection.";
+        }
+      } else if (shift === 2) {
+        if (violationType === 0) {
+          clinicSeal = lang === 'ru' ? "ТИХИЙ БЕРГ" : "SILENT SHOR";
+          reasonRu = "Поддельная печать в деле («ТИХИЙ БЕРГ» вместо «ТИХИЙ БЕРЕГ»).";
+          reasonEn = "Forged clinic seal in dossier («SILENT SHOR»).";
+        } else if (violationType === 1) {
+          scar = true;
+          reasonRu = "На шее посетителя виден тёмный шрам сбежавшего из Палаты №0.";
+          reasonEn = "Dark neck scar visible — escapee from Ward #0.";
+        } else {
+          passCode = "ERR-" + codeNum;
+          reasonRu = `Неверный префикс пропуска (${passCode}).`;
+          reasonEn = `Invalid pass prefix (${passCode}).`;
+        }
+      } else if (shift === 3) {
+        if (violationType % 2 === 0) {
+          passCode = "PAT-" + codeNum;
+          reasonRu = "В режиме карантина допуск разрешён только по коду EMERG-99.";
+          reasonEn = "During quarantine, only code EMERG-99 is valid.";
+        } else {
+          passCode = "EMERG-99";
+          kramerAnswer = lang === 'ru' ? "Меня прислал главврач... э-э... доктор Кроули." : "Chief Doctor... uh... Dr. Crowley sent me.";
+          reasonRu = "Двойник перепутал фамилию главврача Крамера.";
+          reasonEn = "Doppelganger forgot Chief Dr. Kramer's name.";
+        }
+      } else if (shift === 4) {
+        if (violationType % 2 === 0) {
+          passYear = "2024";
+          reasonRu = "Пропуск просрочен (выдан в 2024 году, принимаются только 2026).";
+          reasonEn = "Expired pass (issued 2024, only 2026 accepted).";
+        } else {
+          eyes = "void";
+          reasonRu = "У посетителя полностью чёрные глаза без белков.";
+          reasonEn = "Visitor had pitch-black void eyes.";
+        }
+      } else {
+        passCode = Math.random() < 0.5 ? "EMERG-99" : "OMEGA-6";
+        eyes = "void";
+        reasonRu = "В Смене 5 допуск разрешён строго по коду эвакуации OMEGA-0!";
+        reasonEn = "In Shift 5, entry requires strict evacuation code OMEGA-0!";
+      }
+    }
+
+    const prefixLabel = isStaff
+      ? (lang === 'ru' ? "ПЕРСОНАЛ: " : "STAFF: ")
+      : (lang === 'ru' ? "ПАЦИЕНТ: " : "PATIENT: ");
+
+    const greeting = lang === 'ru'
+      ? (creepy ? "Здравствуйте, доктор... Вы ведь ещё не закрыли смену?" : "Доброй ночи, доктор. Проверьте мой бланк, пожалуйста.")
+      : (creepy ? "Hello, doctor... You haven't closed the shift yet, have you?" : "Good evening, doctor. Please check my form.");
+
+    const qList = lang === 'ru'
+      ? [
+          { q: "Назовите номер палаты / поста и код пропуска.", a: `${isStaff ? "Пост медсестёр" : "Палата №" + spokenWard}. Код моего пропуска: ${passCode}.` },
+          { q: "Кто подтвердил ваш допуск на ночную смену?", a: kramerAnswer }
+        ]
+      : [
+          { q: "State your ward / post and pass code.", a: `${isStaff ? "Nurse Post" : "Ward #" + spokenWard}. My pass code is ${passCode}.` },
+          { q: "Who authorized your night shift clearance?", a: kramerAnswer }
+        ];
+
+    list.push({
+      isTutorial: false,
+      name: prefixLabel + personName.toUpperCase(),
+      appearance: {
+        coat: isStaff ? "#d8e2e6" : coats[i % coats.length],
+        hair: hairs[(i + shift) % hairs.length],
+        skin: skins[i % skins.length],
+        eyes: eyes,
+        scar: scar,
+        creepy: creepy
+      },
+      greeting: greeting,
+      dossier: {
+        id: `${personName} (#${codeNum})`,
+        ward: isStaff ? (lang === 'ru' ? "Медблок" : "Medical Wing") : (lang === 'ru' ? `Палата №${wardNum}` : `Ward #${wardNum}`),
+        code: `${passCode} (${passYear})`,
+        clinic: clinicSeal,
+        meds: meds,
+        note: isStaff ? (lang === 'ru' ? "Сотрудник ночной смены." : "Night shift staff.") : (lang === 'ru' ? "Наблюдение по графику." : "Scheduled observation.")
+      },
+      questions: qList,
+      expected: isValid ? "approve" : "deny",
+      failReason: lang === 'ru' ? reasonRu : reasonEn
+    });
+  }
+  return list;
+}
+
+// Отрисовка персонажа в окошке
+const canvas = document.getElementById('visitor-canvas');
+const ctx = canvas.getContext('2d');
+
+function drawVisitor(app, glitch = false) {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  if (!app) return;
+
+  ctx.fillStyle = app.coat;
+  ctx.beginPath();
+  ctx.roundRect(45, 160, 150, 110, 22);
+  ctx.fill();
+
+  ctx.fillStyle = "#1b1e24";
+  ctx.beginPath();
+  ctx.moveTo(95, 160); ctx.lineTo(120, 205); ctx.lineTo(145, 160);
+  ctx.fill();
+
+  ctx.fillStyle = app.skin;
+  ctx.fillRect(104, 136, 32, 30);
+
+  // Шрам на шее (улика Смены 2)
+  if (app.scar) {
+    ctx.strokeStyle = "#4a0e0e";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(107, 148);
+    ctx.lineTo(128, 156);
+    ctx.stroke();
+  }
+
+  ctx.beginPath();
+  ctx.ellipse(120, 98, 42, 50, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = app.hair;
+  ctx.beginPath();
+  ctx.ellipse(120, 64, 44, 24, 0, Math.PI, Math.PI * 2);
+  ctx.fill();
+
+  if (app.eyes === "void" || glitch) {
+    ctx.fillStyle = "#050505";
+    ctx.beginPath();
+    ctx.arc(103, 94, 9, 0, Math.PI * 2);
+    ctx.arc(137, 94, 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#ff2a2a";
+    ctx.fillRect(102, 93, 2, 2);
+    ctx.fillRect(136, 93, 2, 2);
+  } else {
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.ellipse(103, 94, 8, 5, 0, 0, Math.PI * 2);
+    ctx.ellipse(137, 94, 8, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#111";
+    const r = app.eyes === "wide" ? 4.6 : 2.4;
+    ctx.beginPath();
+    ctx.arc(103, 94, r, 0, Math.PI * 2);
+    ctx.arc(137, 94, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.strokeStyle = "#3a2520";
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  if (glitch) {
+    ctx.fillStyle = "#080808";
+    ctx.ellipse(120, 126, 12, 15, 0, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    ctx.moveTo(108, 126);
+    ctx.lineTo(132, 126);
+    ctx.stroke();
+  }
+}
+
+// Камера наблюдения CAM-00
+const cctvCanvas = document.getElementById('cctv-canvas');
+const cctx = cctvCanvas.getContext('2d');
+
+setInterval(() => {
+  const w = cctvCanvas.width, h = cctvCanvas.height;
+  cctx.fillStyle = cctvAnomaly ? "#1a0606" : "#051207";
+  cctx.fillRect(0, 0, w, h);
+
+  // Контуры палаты №0
+  cctx.strokeStyle = cctvAnomaly ? "#6e1c1c" : "#1d4a26";
+  cctx.lineWidth = 1.5;
+  cctx.strokeRect(25, 18, w - 50, h - 36);
+  cctx.strokeRect(145, 28, 38, 68); // Дверь
+  cctx.strokeRect(38, 72, 65, 22);  // Койка
+
+  if (cctvAnomaly) {
+    // Силуэт сущности в палате
+    cctx.fillStyle = "#050505";
+    cctx.beginPath();
+    cctx.ellipse(110, 62, 16, 36, 0, 0, Math.PI * 2);
+    cctx.fill();
+    cctx.fillStyle = "#ff3b3b";
+    cctx.fillRect(104, 44, 4, 4);
+    cctx.fillRect(113, 44, 4, 4);
+  }
+
+  // Помехи
+  cctx.fillStyle = cctvAnomaly ? "rgba(255,80,80,0.22)" : "rgba(100,255,130,0.12)";
+  for (let i = 0; i < (cctvAnomaly ? 45 : 14); i++) {
+    cctx.fillRect(Math.random() * w, Math.random() * h, Math.random() * 24, 1.5);
+  }
+
+  // Таймер аномалии (умеренная частота: 26-38 сек)
+  if (visitorActive && !cctvAnomaly) {
+    anomalyTimer -= 0.25;
+    if (anomalyTimer <= 0) {
+      cctvAnomaly = true;
+      anomalyTimer = 26 + Math.random() * 12;
+      playTone(130, 'sawtooth', 0.35, 0.16);
+      updateLanguageUI();
+    }
+  } else if (cctvAnomaly) {
+    sanity = Math.max(0, sanity - 0.65);
+    updateStats();
+    if (sanity <= 0) triggerEnding(false);
+  }
+}, 250);
+
+function resetCCTV() {
+  initAudio();
+  if (cctvAnomaly) {
+    cctvAnomaly = false;
+    playTone(520, 'sine', 0.18, 0.18);
+    updateLanguageUI();
+  } else {
+    sanity = Math.max(0, sanity - 4);
+    playTone(140, 'square', 0.15, 0.15);
+    updateStats();
+  }
+}
+
+function updateLanguageUI() {
+  const t = DB[lang];
+  document.getElementById('title-bar').textContent = t.title;
+  document.getElementById('shift-info').textContent = `${t.shiftPrefix} ${currentShift} / ${MAX_SHIFTS}`;
+  document.getElementById('lbl-sanity').textContent = t.sanity;
+  document.getElementById('lbl-errors').textContent = t.errors;
+  document.getElementById('speaker-btn').textContent = t.callNext;
+  document.getElementById('rules-title').textContent = `${t.rulesTitle} #${currentShift}`;
+  document.getElementById('dossier-title').textContent = t.dossierTitle;
+  document.getElementById('btn-approve').textContent = t.btnApprove;
+  document.getElementById('btn-deny').textContent = t.btnDeny;
+  document.getElementById('cctv-hint').textContent = t.cctvHint;
+  document.getElementById('cctv-reset-btn').textContent = t.cctvReset;
+
+  const stEl = document.getElementById('cctv-status');
+  stEl.textContent = cctvAnomaly ? t.cctvAlert : t.cctvOk;
+  stEl.className = cctvAnomaly ? 'cctv-alert' : '';
+
+  const rulesHtml = (t.directives[currentShift - 1] || t.directives[0])
+    .map(r => `<div class="paper-row">${r}</div>`).join('');
+  document.getElementById('rules-list').innerHTML = rulesHtml;
+
+  if (!visitorActive) {
+    document.getElementById('speaker-name').textContent = t.sysName;
+    document.getElementById('dialogue-text').textContent = currentIdx < 0 ? t.sysWait : t.sysNext;
+    document.getElementById('dossier-content').innerHTML = `<i>${t.dossierWait}</i>`;
+    document.getElementById('btn-return').textContent = t.btnReturn;
+  }
+}
+
+function startShift(shiftNum) {
+  currentShift = shiftNum;
+  queue = generateShiftQueue(currentShift);
+  currentIdx = -1;
+  visitorActive = false;
+  currentStamp = null;
+  cctvAnomaly = false;
+  anomalyTimer = 26 + Math.random() * 10;
+
+  document.getElementById('shutter').classList.remove('open');
+  document.getElementById('speaker-btn').disabled = false;
+  document.getElementById('btn-return').disabled = true;
+  document.getElementById('questions-area').innerHTML = '';
+  document.getElementById('stamp-mark').className = '';
+  updateMusicForShift(currentShift);
+  updateLanguageUI();
+  updateStats();
+}
+
+function callNext() {
+  initAudio();
+  if (visitorActive) return;
+  currentIdx++;
+  if (currentIdx >= queue.length) {
+    if (currentShift < MAX_SHIFTS) {
+      showShiftComplete();
+    } else {
+      triggerEnding(true);
+    }
+    return;
+  }
+
+  const v = queue[currentIdx];
+  visitorActive = true;
+  currentStamp = null;
+  const t = DB[lang];
+
+  playBellSound();
+  document.getElementById('shutter').classList.add('open');
+  document.getElementById('speaker-btn').disabled = true;
+  document.getElementById('btn-return').disabled = v.isTutorial ? false : true;
+
+  const sm = document.getElementById('stamp-mark');
+  sm.className = '';
+  sm.textContent = '';
+
+  drawVisitor(v.appearance, false);
+  canvas.className = 'visitor-out';
+  setTimeout(() => { canvas.className = 'visitor-in'; }, 80);
+
+  document.getElementById('speaker-name').textContent = v.name;
+  document.getElementById('dialogue-text').textContent = v.greeting;
+
+  const qArea = document.getElementById('questions-area');
+  qArea.innerHTML = '';
+  v.questions.forEach(item => {
+    const btn = document.createElement('button');
+    btn.className = 'q-btn';
+    btn.textContent = "▸ " + item.q;
+    btn.addEventListener('click', () => {
+      playTone(320, 'square', 0.04, 0.08);
+      document.getElementById('dialogue-text').textContent = item.a;
+      if (v.appearance.creepy) {
+        playTone(75, 'sawtooth', 0.22, 0.22);
+        drawVisitor(v.appearance, true);
+        setTimeout(() => drawVisitor(v.appearance, false), 240);
+      }
+    });
+    qArea.appendChild(btn);
+  });
+
+  document.getElementById('dossier-content').innerHTML = `
+    <div class="paper-row"><b>ID:</b> ${v.dossier.id}</div>
+    <div class="paper-row"><b>WARD:</b> ${v.dossier.ward}</div>
+    <div class="paper-row"><b>PASS:</b> ${v.dossier.code}</div>
+    <div class="paper-row"><b>SEAL:</b> ${v.dossier.clinic}</div>
+    <div class="paper-row"><b>MEDS:</b> ${v.dossier.meds}</div>
+    <div class="paper-row"><b>NOTE:</b> ${v.dossier.note}</div>
+  `;
+
+  document.getElementById('btn-return').textContent = v.isTutorial ? t.btnTutorialEnd : t.btnReturn;
+}
+
+function applyStamp(type) {
+  initAudio();
+  if (!visitorActive) return;
+  const v = queue[currentIdx];
+  if (v.isTutorial) return;
+  const t = DB[lang];
+  currentStamp = type;
+  playStampSound();
+  const sm = document.getElementById('stamp-mark');
+  sm.textContent = type === 'approve' ? t.stampApproved : t.stampDenied;
+  sm.className = 'stamped ' + (type === 'approve' ? 'stamp-approve' : 'stamp-deny');
+  document.getElementById('btn-return').disabled = false;
+}
+
+function finishVisitor() {
+  initAudio();
+  if (!visitorActive) return;
+  const v = queue[currentIdx];
+  const t = DB[lang];
+
+  if (!v.isTutorial) {
+    if (currentStamp !== v.expected) {
+      errors++;
+      sanity = Math.max(0, sanity - 30);
+      playTone(90, 'sawtooth', 0.4, 0.28);
+      document.body.classList.add('glitch');
+      setTimeout(() => document.body.classList.remove('glitch'), 380);
+      alert(t.violationAlert + v.failReason);
+    } else {
+      playTone(520, 'sine', 0.14, 0.14);
+    }
+    updateStats();
+    if (errors >= 3 || sanity <= 0) {
+      triggerEnding(false);
+      return;
+    }
+  }
+
+  canvas.className = 'visitor-out';
+  setTimeout(() => {
+    document.getElementById('shutter').classList.remove('open');
+    visitorActive = false;
+    document.getElementById('speaker-btn').disabled = false;
+    document.getElementById('btn-return').disabled = true;
+    document.getElementById('speaker-name').textContent = t.sysName;
+    document.getElementById('dialogue-text').textContent =
+      currentIdx + 1 >= queue.length ? t.sysDone : t.sysNext;
+    document.getElementById('questions-area').innerHTML = '';
+    document.getElementById('dossier-content').innerHTML = `<i>${t.dossierWait}</i>`;
+    document.getElementById('stamp-mark').className = '';
+  }, 420);
+}
+
+function updateStats() {
+  const sEl = document.getElementById('sanity-val');
+  const eEl = document.getElementById('errors-val');
+  sEl.textContent = Math.round(sanity) + "%";
+  sEl.className = sanity > 50 ? 'stat-ok' : 'stat-bad';
+  eEl.textContent = errors + "/3";
+  eEl.className = errors === 0 ? 'stat-ok' : 'stat-bad';
+}
+
+function showShiftComplete() {
+  const t = DB[lang];
+  const ov = document.getElementById('overlay-screen');
+  const btn = document.getElementById('ov-btn');
+  ov.style.display = 'flex';
+  document.getElementById('ov-title').textContent = `${t.shiftComplete} (${currentShift}/${MAX_SHIFTS})`;
+  document.getElementById('ov-title').style.color = "#67c27c";
+  document.getElementById('ov-desc').textContent =
+    `${t.sanity} ${Math.round(sanity)}% | ${t.errors} ${errors}/3`;
+  btn.textContent = t.nextShiftBtn;
+  btn.onclick = () => {
+    ov.style.display = 'none';
+    startShift(currentShift + 1);
+  };
+}
+
+function triggerEnding(survivedAll) {
+  const t = DB[lang];
+  const ov = document.getElementById('overlay-screen');
+  const btn = document.getElementById('ov-btn');
+  ov.style.display = 'flex';
+
+  let endObj;
+  if (!survivedAll) {
+    endObj = t.endings.bad;
+    document.getElementById('ov-title').style.color = "#d94848";
+  } else if (errors === 0 && sanity >= 80) {
+    endObj = t.endings.perfect;
+    document.getElementById('ov-title').style.color = "#67c27c";
+  } else if (sanity >= 40) {
+    endObj = t.endings.survivor;
+    document.getElementById('ov-title').style.color = "#e0a943";
+  } else {
+    endObj = t.endings.paranoia;
+    document.getElementById('ov-title').style.color = "#c85ad6";
+  }
+
+  document.getElementById('ov-title').textContent = endObj.title;
+  document.getElementById('ov-desc').textContent = endObj.desc;
+  btn.textContent = t.restartBtn;
+  btn.onclick = () => {
+    sanity = 100;
+    errors = 0;
+    ov.style.display = 'none';
+    startShift(1);
+  };
+}
+
+// Прямая привязка всех кнопок через addEventListener
+document.getElementById('speaker-btn').addEventListener('click', callNext);
+document.getElementById('btn-approve').addEventListener('click', () => applyStamp('approve'));
+document.getElementById('btn-deny').addEventListener('click', () => applyStamp('deny'));
+document.getElementById('btn-return').addEventListener('click', finishVisitor);
+document.getElementById('cctv-reset-btn').addEventListener('click', resetCCTV);
+document.getElementById('lang-btn').addEventListener('click', () => {
+  lang = (lang === 'ru') ? 'en' : 'ru';
+  if (!visitorActive) {
+    queue = generateShiftQueue(currentShift);
+    currentIdx = -1;
+  }
+  updateLanguageUI();
+});
+
+// Старт Смены 1 при загрузке страницы
+startShift(1);
+</script>
+</body>
+</html>
